@@ -16,6 +16,7 @@ import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { collectAll } from './lib/collect.mjs';
+import { createKeep } from './lib/keep.mjs';
 import { logFileOf } from './lib/events.mjs';
 import { optIn, optOut } from './lib/mount.mjs';
 import { dataDir, makeDataDir } from './lib/paths.mjs';
@@ -105,6 +106,10 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
   // 兩個分頁同時開著,請求就越排越長,整頁「連不上」(2026-09-22 實測,回應一次要 15～19 秒)。
   // 給出去的是那一次算好的原樣,generatedAt 也是那一次的——畫面照樣講得出資料是什麼時候的(AC-1),不會把舊的講成新的。
   let shared = null;   // { at, body, key:語言與讀不讀得懂 }
+  // 對話都結案了的資料夾,git 的答案留到下一次:每次都先問有沒有變,沒變才用(lib/keep.mjs;規格:儀表板變快)。
+  // 整頁資料一律從這裡拿——少給 keep 的那一處不會錯,只會安靜地慢回十幾秒
+  const keep = createKeep();
+  const collect = () => collectAll({ monitorDir, keep });
   return createServer((req, res) => {
     // 這個回覆用哪一種語言:每次都重讀(終端機 --lang 切了,不用重啟)。讀不懂就先用中文,資料裡帶一句講出來(AC-7)
     const L = readLang(monitorDir);
@@ -144,7 +149,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
         // 不然合併之後重啟服務,分頁跑的還是舊畫面,每幾秒拿新資料用舊的畫法畫,會把新欄位畫錯(魔鬼教官 2026-09-21,L20 的形狀)
         // lang:這份資料是哪一種(AC-7)——畫面照它,不照按鈕記的;舊的服務沒有這一欄,畫面當成中文。langNote:設定檔讀不懂的那一句
         // todo:首頁最上面那一張總表(規格:還差什麼總表)。只從這一次算好的資料組,不另問 git;要不要重啟是服務自己講的
-        const all = collectAll({ monitorDir });
+        const all = collect();
         body = JSON.stringify({ ...all, todo: todoBoard(all, { restart: restartLine(serveState()) }),
                                 appVersion: appVersion(), lang: L.lang, langNote: L.state === 'broken' ? langBrokenLine() : null });
       } catch (e) {
@@ -193,7 +198,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
       readBody(req, (body) => {
         try {
           const { project, cwd, level, why, retract } = JSON.parse(body || '{}');
-          const p = collectAll({ monitorDir }).projects.find((x) => x.name === project);
+          const p = collect().projects.find((x) => x.name === project);
           const card = p?.cards.find((c) => c.path === cwd && !c.gone && !c.notGit);
           if (!card) throw new Error(zhEn('不認識這個工作區', 'unknown workspace'));
           const t = card.tier;
@@ -224,7 +229,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
       readBody(req, (body) => {
         try {
           const { project, cwd, stage } = JSON.parse(body || '{}');
-          const p = collectAll({ monitorDir }).projects.find((x) => x.name === project);
+          const p = collect().projects.find((x) => x.name === project);
           const card = p?.cards.find((c) => c.path === cwd && !c.gone && !c.notGit);
           if (!card) throw new Error(zhEn('不認識這個工作區', 'unknown workspace'));
           const st = card.stages?.find((s) => s.id === stage && s.state !== 'main' && s.state !== 'notbuilt');
@@ -248,7 +253,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
       readBody(req, (body) => {
         try {
           const { project, id } = JSON.parse(body || '{}');
-          const p = collectAll({ monitorDir }).projects.find((x) => x.name === project);
+          const p = collect().projects.find((x) => x.name === project);
           if (!p?.suggestions?.some((s) => s.id === id)) throw new Error(zhEn('不認識這張建議', 'unknown suggestion'));
           appendFileSync(logFileOf(logDir(), project), JSON.stringify({ ts: new Date().toISOString(), event: 'suggestion_dismissed', id, source: 'human' }) + '\n');
           json(200, { ok: true });
@@ -267,7 +272,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
       readBody(req, (body) => {
         try {
           const { root, undo } = JSON.parse(body || '{}');
-          const known = collectAll({ monitorDir }).projects.map((p) => p.mainRoot).filter(Boolean);
+          const known = collect().projects.map((p) => p.mainRoot).filter(Boolean);
           if (!root || !known.includes(root)) throw new Error(zhEn('不認識這個專案', 'unknown project'));
           json(200, undo ? { ok: true, removed: optIn(root) } : { ok: true, marker: optOut(root, 'dashboard') });
         } catch (e) {

@@ -38,7 +38,8 @@
 `scripts/origin.test.mjs`、`scripts/gate.test.mjs` 標 P1 的新對話接手段落（換人之後從換過去的版本算；同一個對話自己換分支不算換人——換分支之前改的危險檔照算）；
 `scripts/origin.test.mjs`、`scripts/gate.test.mjs` 標 P1 的「app 新開的資料夾沒有 reflog」段落（照 app 現在的做法開資料夾、存檔之後：起點看感測器記的版本號，收工 hook 照樣要 D；
 起點是第一句話、是叫 A 的那一刻各一段；reflog 最早那一筆是同一秒的存檔時不當成資料夾剛建好）；
-`scripts/git.test.mjs` 標 P1 的 dirtyPaths 段落（檔名有空白照原樣、改名的新舊兩個路徑都算）。
+`scripts/git.test.mjs` 標 P1 的 dirtyPaths 段落（檔名有空白照原樣、改名的新舊兩個路徑都算）；
+`scripts/keep.test.mjs` 標 P1 的段落（對話都結案了的資料夾，用 Bash 多一個新檔、改檔、刪檔，儀表板都不准用上次的答案）。
 
 ---
 
@@ -104,7 +105,8 @@
 `scripts/director.test.mjs` 標 P2 的段落（主任照著分路的字——「這個對話」那幾句、建議卡那一行、`--round E` 講規格的每一種說法，中英兩種——真的是指令印的字；
 建議卡「還沒開始」終端機、伺服器、網頁同一個判斷，八種都對過；叫主任不挪動這一輪）；
 `scripts/specLink.test.mjs` 標 P2 的英文規格段落（同一份規格中文寫、英文寫，A 那格、清單、白話、B、收工 hook 都一樣）；
-`scripts/skills.test.mjs` 標 P2 的「照最省的方式跑」段落（`--round D` 給得出的每一種原因，中英兩種，魔鬼教官的表都列了；回報照它給的那句、不寫死一種）。
+`scripts/skills.test.mjs` 標 P2 的「照最省的方式跑」段落（`--round D` 給得出的每一種原因，中英兩種，魔鬼教官的表都列了；回報照它給的那句、不寫死一種）；
+`scripts/keep.test.mjs` 標 P2 的段落（結案了沒只算一次，對話頁與「哪些資料夾可以省」看同一份：又有動靜、開新對話、取消結案、在 app 裡刪掉，都照現在的樣子分）。
 
 ---
 
@@ -321,7 +323,8 @@
 `scripts/shellSyntax.test.mjs` 標 P8 的段落（hooks.json 接的每一支 .sh，本機有 dash 就再用 dash 讀一次：這台 Mac 的 sh 是 bash，GitHub 的是 dash）；
 `scripts/privacy.test.mjs` 標 P8 的段落（造一個 logs 是捷徑的 repo：真的忽略算有、沒忽略抓得到，跟 `git status` 說的一樣）；
 `scripts/home.test.mjs` 標 P8 的段落（家目錄被換掉了不碰舊的地方；跑完全部測試那道檢查，正常搬家不算被搬走）；
-`scripts/wrap.test.mjs` 標 P8 的段落（`npm run test:clean` 的環境只給那幾個，一個都不沿用這台電腦的；副本的資料夾照專案的名字取）。
+`scripts/wrap.test.mjs` 標 P8 的段落（`npm run test:clean` 的環境只給那幾個，一個都不沿用這台電腦的；副本的資料夾照專案的名字取）；
+`scripts/keepGuard.test.mjs` 標 P8 的兩段（分支叫 main、GitHub 那邊不叫 origin、沒有移動紀錄檔、git 換一種存法：資料夾有變，儀表板一樣發現得到）。
 
 ---
 
