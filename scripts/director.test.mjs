@@ -80,6 +80,17 @@ function realSetup(events) {
 const base = Date.now();
 const T = (m) => new Date(base - m * 60_000).toISOString();
 
+/** 對話 s1 的五關每一格、這一輪的起點,用指定的那一個「現在」看。
+ *  ⚠️ collectAll 每叫一次自己取一次現在:前後各叫一次再比,兩次之間跨過一秒,「剛剛」就變「1 秒前」,什麼都沒變也會紅(老毛病 P14) */
+function stagesAt(r, now) {
+  const clock = Date.now;
+  Date.now = () => now;
+  try {
+    const s = collectAll({ monitorDir: r.monitorDir, skillHome: r.home, appTitles: new Map() }).projects[0]?.sessions?.find((x) => x.id === 's1');
+    return { stages: (s?.stages ?? []).map((x) => ({ id: x.id, state: x.state, ranAt: x.ranAt ?? null, line: x.line ?? null })), roundFrom: s?.roundFrom ?? null };
+  } finally { Date.now = clock; }
+}
+
 section('AC-6:終端機的白板標出「這個對話」——照代號標,不照標題;拿不到代號不標;不在白板上要講為什麼,不准一行都不標', 'P5');
 {
   // 必抓:兩個對話同名(還沒有標題的對話很常見),標的是對的那一個
@@ -189,19 +200,30 @@ section('AC-8:叫主任不算任何一關,也不挪動「這一輪」——叫�
     { ts: T(40), hook: 'PostToolUse', tool: 'Write', session: 's1', cwd: dir, file: join(dir, 'a.txt') },
     { ts: T(30), hook: 'PreToolUse', tool: 'Skill', skill: 'pipeline-monitor:chaos-check', session: 's1', cwd: dir },
   ]);
-  const view = () => {
-    const s = collectAll({ monitorDir: r.monitorDir, skillHome: r.home, appTitles: new Map() }).projects[0]?.sessions?.find((x) => x.id === 's1');
-    return { stages: (s?.stages ?? []).map((x) => ({ id: x.id, state: x.state, ranAt: x.ranAt ?? null, line: x.line ?? null })), roundFrom: s?.roundFrom ?? null };
-  };
-  const before = view();
+  const now = Date.now();   // 叫之前、叫之後用同一個「現在」看(老毛病 P14)
+  const before = stagesAt(r, now);
   check('叫之前:A 與 D 都有紀錄(不然下面比的是兩個空的)', before.stages.some((x) => x.id === 'A' && x.state !== 'none') && before.stages.some((x) => x.id === 'D' && x.state !== 'none'), JSON.stringify(before));
   appendFileSync(r.log, JSON.stringify({ ts: T(5), hook: 'PreToolUse', tool: 'Skill', skill: 'pipeline-monitor:director', session: 's1', cwd: r.repo.dir }) + '\n');
   appendFileSync(r.log, JSON.stringify({ ts: T(4), hook: 'PreToolUse', tool: 'Skill', skill: 'director', session: 's1', cwd: r.repo.dir }) + '\n');
-  const after = view();
+  const after = stagesAt(r, now);
   eq('叫主任之後:五關每一格一樣', JSON.stringify(after.stages), JSON.stringify(before.stages));
   eq('……這一輪的起點一樣', after.roundFrom, before.roundFrom);
   const st = JSON.parse(readFileSync(join(ROOT, 'stages.json'), 'utf8')).stages;
   check('主任不在 stages.json 裡(第一段定的:F 不是關)', !st.some((x) => x.skill === 'director' || x.id === 'F'), JSON.stringify(st.map((x) => x.id)));
+  r.cleanup();
+}
+
+section('前後各看一次再比的,兩次要用同一個「現在」——不然上一段偶爾紅,紅的是時鐘,不是主任(2026-12-24 整套跑 8 次紅 2 次)', 'P14');
+{
+  const r = realSetup((dir) => [
+    { ts: T(60), hook: 'UserPromptSubmit', session: 's1', cwd: dir, prompt: '寫規格' },
+    { ts: T(40), hook: 'PostToolUse', tool: 'Write', session: 's1', cwd: dir, file: join(dir, 'a.txt') },
+  ]);
+  const now = Date.now();
+  const first = JSON.stringify(stagesAt(r, now));
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200);   // 每次都真的跨過一秒,不看運氣
+  eq('同一個「現在」:隔 1.2 秒再看一次,一字不差', JSON.stringify(stagesAt(r, now)), first);
+  check('必抓:各用各的「現在」,同一份資料真的會不一樣(不然上面那一條什麼都沒證明)', JSON.stringify(stagesAt(r, Date.now())) !== first, first);
   r.cleanup();
 }
 
