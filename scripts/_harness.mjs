@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PATTERNS = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'FAILURE-PATTERNS.md');
@@ -54,6 +54,15 @@ export function check(label, ok, detail = '') {
 }
 export function eq(label, actual, expected) {
   check(label, Object.is(actual, expected), `expected: ${expected}\n      actual:   ${actual}`);
+}
+/** 從這一支(專案根目錄起算,例:'gate.mjs')一路載入得到的檔名。釘「收工 hook 載入不到誰」用 */
+export function reach(entry) {
+  const seen = new Set(), todo = [join(dirname(fileURLToPath(import.meta.url)), '..', entry)];
+  while (todo.length) {
+    const f = todo.pop(); if (seen.has(f)) continue; seen.add(f);
+    for (const m of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) todo.push(resolve(dirname(f), m[1]));
+  }
+  return [...seen].map((f) => basename(f));
 }
 export function summary() {
   console.log(failed ? `\n❌ ${failed} 項失敗 / 共 ${failed + passed} 項\n`

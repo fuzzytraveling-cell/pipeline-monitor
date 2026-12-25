@@ -15,7 +15,7 @@
  * 這支只做分派：哪個旗標交給誰（規格：終端機照指令拆開）。每個指令住 lib/ 底下 cli 開頭的那幾支——
  *   cliView（畫面上半）、cliStages（五關那一段）、cliTier（分級卡與 --tier-*）、cliStamp（--checkpoint）、
  *   cliReport（--report／--clear／--spec／--suggest）、cliRerun（--round／--decide）、cliOnOff（--on／--off）、
- *   cliWrap（--wrap：主任收尾那四步，與 --serve-restart 重啟完的確認）；大家共用的事實在 cliFacts。
+ *   cliWrap（--wrap：主任收尾那四步，與 --serve-restart 重啟完的確認）、cliCheckup（--checkup：定時體檢）；大家共用的事實在 cliFacts。
  *   新指令的程式放進對應的那一支（或新開一支），這裡只加轉接的那一行——以前全部擠在這一支，改一個指令要讀整支、兩個對話一起改就撞。
  * 別的檔案不准 import 這支（以前 lib/collect.mjs 回頭 import 指令，跟這支繞成一圈）；要用什麼，去它住的那一支拿。
  * 中英切換(規格:儀表板與終端機中英切換、技能與寫給AI的話中英切換):語言設定在這裡讀一次,整個指令用同一種(lib/lang.mjs 的 withLang)——
@@ -42,6 +42,7 @@ import { doRound, doDecide } from './lib/cliRerun.mjs';
 import { doMount } from './lib/cliOnOff.mjs';
 import { doTodo, doCards } from './lib/cliTodo.mjs';
 import { doWrap, restartConfirmed } from './lib/cliWrap.mjs';
+import { doCheckup } from './lib/cliCheckup.mjs';
 import { readLang, withLang, zhEn, langBrokenLine, doLang } from './lib/lang.mjs';
 
 /* ══════════════════════════ main ══════════════════════════ */
@@ -59,6 +60,8 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
 
   // 還差什麼:所有專案一起看,不需要站在 git 專案裡(規格:還差什麼總表 AC-8)
   if (at('--todo') !== -1) return doTodo();
+  // 定時體檢:查的是這台電腦的監視器自己,不管站在哪裡(排程就是在一個不是專案的小資料夾裡跑;規格:定時體檢 AC-3)
+  if (at('--checkup') !== -1) return doCheckup();
 
   // 儀表板的背景服務(launchd):裝／拆／重啟／狀態,以及用瀏覽器打開。都不需要站在 git 專案裡
   const serveFlag = ['--serve-install', '--serve-uninstall', '--serve-restart', '--serve-status'].find((f) => at(f) !== -1);

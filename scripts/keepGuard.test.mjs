@@ -4,9 +4,9 @@
  * 平常的情況(規格那張表)在 keep.test.mjs。這裡是問不到、算到一半有變、中途出錯、輪流抽查,
  * 別台電腦的樣子(分支叫 main、GitHub 那邊不叫 origin、沒有移動紀錄;老毛病 P8),與收工 hook、終端機碰不到它。
  */
-import { section, check, eq, summary } from './_harness.mjs';
+import { section, check, eq, summary, reach } from './_harness.mjs';
 import { writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
-import { join, dirname, basename, resolve } from 'node:path';
+import { join } from 'node:path';
 import process from 'node:process';
 import { S, ROOT, tmp, transcriptsDir, collectAll, createKeep, page, world, fresh, step, after, usual, cleanup } from './_keepWorld.mjs';
 
@@ -73,6 +73,12 @@ section('AC-4 輪流抽查:每次刷新抽一個從頭算;發現不了的變化�
   check('輪到它就改對了,跟從頭算的一字不差', after3.who === 'aa' && after3.got === right);
   check('之後用的是新的答案,不是換回舊的', after4.who !== 'aa' && after4.got === right);
   check('留了一行,講得出是哪個資料夾、哪一題', lines.length === 1 && lines[0].includes(W('aa')) && lines[0].includes('--shortstat'), JSON.stringify(lines));
+  // 定時體檢去服務的紀錄檔找這一行:拿真的寫出來的這一行給它認(老毛病 P2;規格:定時體檢 AC-2)
+  const { spotMisses } = await import('../lib/checkup.mjs'), log = join(tmp, 'dashboard.log');
+  writeFileSync(log, `產線監視器：http://127.0.0.1:4319\n${lines[0]}\n`);
+  const at = Date.parse(lines[0].slice(0, 24));
+  eq('定時體檢認得這一行,也讀得出它的時間', spotMisses(log, at - 1).length, 1);
+  eq('……上一份報告之後才寫的才算', spotMisses(log, at).length, 0);
   g(p.root, 'config', '--unset', 'diff.algorithm');
 }
 
@@ -111,14 +117,6 @@ section('git 換一種存法(reftable):移動紀錄不是檔案,要問 git 才�
 
 section('AC-6 收工 hook、終端機載入不到這一支;服務的每一處都用同一份');
 {
-  const reach = (entry) => {
-    const seen = new Set(), todo = [join(ROOT, entry)];
-    while (todo.length) {
-      const f = todo.pop(); if (seen.has(f)) continue; seen.add(f);
-      for (const m of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) todo.push(resolve(dirname(f), m[1]));
-    }
-    return [...seen].map((f) => basename(f));
-  };
   check('找得到檔(劇本成立:收工 hook 走得到 collect.mjs、git.mjs)', ['collect.mjs', 'git.mjs'].every((f) => reach('gate.mjs').includes(f)));
   check('收工 hook 走不到 keep.mjs', !reach('gate.mjs').includes('keep.mjs'));
   check('終端機走不到 keep.mjs', !reach('status.mjs').includes('keep.mjs'));
