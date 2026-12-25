@@ -360,6 +360,22 @@ section('AC-2 「最近一個對話」是哪一個:檔案是新的、裡面的�
   eq('必抓:分支出來的對話帶著舊的開頭 → 照檔案建立的時間比,不拿很久以前那次當憑據', (await checkup({ p: fork })).of('gate').state, 'unknown');
 }
 
+section('AC-2 在新對話裡叫體檢:一份報告裡「最近一個對話」只准是同一個,跳過了自己要照實講', 'P11');
+{
+  /** 報告裡每一個「最近一個對話（誰）」是誰;超過一個就是同一個名字講兩件事 */
+  const named = (r) => [...new Set([...r.text.matchAll(/最近一個對話（([^）]*)）/g)].map((m) => m[1]))];
+  const asking = usualPerson(), self = asking.talk('/w/demo', 0.01), r = await checkup({ p: asking, self }), gate = r.of('gate');
+  check('必抓:感測器講的是這個對話,收工 hook 比的是前一個 → 講明「除了現在這個對話」', named(r).length === 1 && named(r)[0].includes('1/3 13:55') && gate.lines[0].includes('除了現在這個對話，最近一個（') && gate.lines[0].includes('12/31 14:10'), r.text);
+  const wait = usualPerson(); wait.talk('/w/demo', 1); const w = await checkup({ p: wait, self: wait.talk('/w/demo', 0.01) });
+  check('……前一個也還沒收工 → 問不到,一樣講明', w.of('gate').state === 'unknown' && named(w).length === 1 && all(w.of('gate')).includes('除了現在這個對話') && !w.of('gate').short.includes('最近一個對話'), w.text);
+  const alone = person(); alone.beat(2); const a = await checkup({ p: alone, self: alone.talk('/w/demo', 0.01) });
+  check('必抓:只有這個對話 → 講沒有別的可以比,不說找不到最近的對話(感測器那一項才剛講過它)', a.of('gate').state === 'unknown' && all(a.of('gate')).includes('除了現在這個對話，找不到別的') && !a.text.includes('找不到最近的對話'), a.text);
+  const usual = await checkup({ p: asking, self: 'x' });
+  check('必放:不是這個對話的 → 照舊叫最近一個對話', named(usual).length === 1 && !usual.text.includes('除了現在這個對話'), usual.text);
+  const en = await checkup({ p: asking, self, lang: 'en' });
+  check('英文也講明', en.of('gate').lines[0].includes('other than this one ('), en.of('gate').lines[0]);
+}
+
 section('AC-2 滿 90 天的紀錄會照規矩清掉:更早的對話沒有紀錄,不講成沒記到', 'P5');
 {
   const look = async (p) => (await checkup({ p })).of('sensor');
